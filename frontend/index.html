@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AutoML Studio</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <!-- Chart.js from CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+  <!-- Server health banner (shown when backend is unreachable) -->
+  <div class="server-banner hidden" id="server-banner" role="alert">
+    <span>⚠</span>
+    <span id="server-banner-msg"></span>
+  </div>
+
+  <!-- ═══════════════════════════════════════════ HEADER ══ -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <span class="brand-icon">⚙</span>
+        <span class="brand-name">AutoML <span class="brand-accent">Studio</span></span>
+      </div>
+      <p class="brand-tagline">Upload a dataset · configure · train · explore results</p>
+    </div>
+  </header>
+
+  <!-- ═══════════════════════════════════════════ STEP BAR ══ -->
+  <nav class="steps-nav" aria-label="Progress">
+    <ol class="steps-list">
+      <li class="step-item active" id="nav-step-1" data-step="1">
+        <span class="step-number">1</span>
+        <span class="step-label">Upload</span>
+      </li>
+      <li class="step-item" id="nav-step-2" data-step="2">
+        <span class="step-number">2</span>
+        <span class="step-label">Configure</span>
+      </li>
+      <li class="step-item" id="nav-step-3" data-step="3">
+        <span class="step-number">3</span>
+        <span class="step-label">Training</span>
+      </li>
+      <li class="step-item" id="nav-step-4" data-step="4">
+        <span class="step-number">4</span>
+        <span class="step-label">Results</span>
+      </li>
+    </ol>
+  </nav>
+
+  <!-- ═══════════════════════════════════════════ MAIN ══ -->
+  <main class="main-content">
+
+    <!-- ──────────────────── STEP 1 · UPLOAD ──────────── -->
+    <section class="step-panel active" id="panel-step-1">
+      <div class="panel-header">
+        <h2>Upload Your Dataset</h2>
+        <p class="panel-subtext">CSV files up to 100 MB are supported. The first row must be a header row.</p>
+      </div>
+
+      <div class="upload-zone" id="drop-zone" role="button" tabindex="0"
+           aria-label="Upload CSV file — drag and drop or click to browse">
+        <div class="upload-icon" aria-hidden="true">📂</div>
+        <p class="upload-primary">Drag &amp; drop your CSV here</p>
+        <p class="upload-secondary">or <button class="link-btn" id="browse-btn">browse files</button></p>
+        <p class="upload-hint">Accepts: .csv · Max size: 100 MB</p>
+        <input type="file" id="file-input" accept=".csv" hidden aria-hidden="true" />
+      </div>
+
+      <!-- Upload progress bar (shown while uploading) -->
+      <div class="upload-progress-wrap hidden" id="upload-progress-wrap">
+        <div class="progress-track">
+          <div class="progress-fill animated" id="upload-progress-bar" style="width:0%"></div>
+        </div>
+        <span id="upload-progress-label">Uploading…</span>
+      </div>
+
+      <!-- File info card (shown after successful upload) -->
+      <div class="info-card hidden" id="file-info-card">
+        <div class="info-card-header">
+          <span class="info-icon" aria-hidden="true">✅</span>
+          <div>
+            <strong id="info-filename">—</strong>
+            <span class="info-meta" id="info-meta">—</span>
+          </div>
+          <button class="icon-btn danger" id="clear-file-btn" title="Remove and upload a different file">✕</button>
+        </div>
+
+        <!-- Column summary table -->
+        <div class="table-scroll" id="columns-table-wrap">
+          <table class="data-table" id="columns-table">
+            <thead>
+              <tr>
+                <th>Column</th>
+                <th>Type</th>
+                <th>Unique</th>
+                <th>Missing</th>
+              </tr>
+            </thead>
+            <tbody id="columns-tbody"></tbody>
+          </table>
+        </div>
+
+        <!-- Data preview -->
+        <details class="preview-details">
+          <summary>Preview first 5 rows</summary>
+          <div class="table-scroll" id="preview-table-wrap"></div>
+        </details>
+
+        <div class="action-row">
+          <button class="btn btn-primary" id="next-to-configure-btn">
+            Next: Configure →
+          </button>
+        </div>
+      </div>
+
+      <div class="error-banner hidden" id="upload-error"></div>
+    </section>
+
+    <!-- ──────────────────── STEP 2 · CONFIGURE ───────── -->
+    <section class="step-panel" id="panel-step-2">
+      <div class="panel-header">
+        <h2>Configure Training</h2>
+        <p class="panel-subtext">Choose the target column, task type, and training options.</p>
+      </div>
+
+      <div class="config-grid">
+        <!-- Target + task -->
+        <div class="config-card">
+          <h3>Target &amp; Task</h3>
+
+          <div class="form-group">
+            <label for="target-column-select">Target column <span class="required">*</span></label>
+            <select id="target-column-select" class="form-control"></select>
+            <p class="hint-text" id="target-hint"></p>
+          </div>
+
+          <div class="form-group">
+            <label>Task type <span class="required">*</span></label>
+            <div class="radio-cards" id="task-type-group">
+              <label class="radio-card selected" for="task-classification">
+                <input type="radio" id="task-classification" name="task_type"
+                       value="classification" checked />
+                <span class="rc-icon">🏷️</span>
+                <span class="rc-title">Classification</span>
+                <span class="rc-desc">Predict a category or class label</span>
+              </label>
+              <label class="radio-card" for="task-regression">
+                <input type="radio" id="task-regression" name="task_type"
+                       value="regression" />
+                <span class="rc-icon">📈</span>
+                <span class="rc-title">Regression</span>
+                <span class="rc-desc">Predict a continuous numeric value</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Advanced options -->
+        <div class="config-card">
+          <h3>Training Options</h3>
+
+          <div class="form-group">
+            <label for="cv-folds-input">
+              Cross-validation folds
+              <span class="badge" id="cv-folds-badge">5</span>
+            </label>
+            <input type="range" id="cv-folds-input" min="2" max="10" value="5" class="range-input" />
+            <p class="hint-text">Higher → more reliable estimates, slower training</p>
+          </div>
+
+          <div class="form-group">
+            <label for="test-size-input">
+              Test set size
+              <span class="badge" id="test-size-badge">20%</span>
+            </label>
+            <input type="range" id="test-size-input" min="10" max="40" value="20" step="5" class="range-input" />
+          </div>
+
+          <div class="form-group">
+            <label for="n-iter-input">
+              Hyperparameter search iterations
+              <span class="badge" id="n-iter-badge">20</span>
+            </label>
+            <input type="range" id="n-iter-input" min="5" max="60" value="20" step="5" class="range-input" />
+            <p class="hint-text">More iterations → better tuning, slower training</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="action-row">
+        <button class="btn btn-secondary" id="back-to-upload-btn">← Back</button>
+        <button class="btn btn-primary" id="start-training-btn">Start Training 🚀</button>
+      </div>
+
+      <div class="error-banner hidden" id="config-error"></div>
+    </section>
+
+    <!-- ──────────────────── STEP 3 · TRAINING ──────────── -->
+    <section class="step-panel" id="panel-step-3">
+      <div class="panel-header">
+        <h2>Training in Progress</h2>
+        <p class="panel-subtext">The AutoML pipeline is running — sit back and relax.</p>
+      </div>
+
+      <div class="training-card">
+        <!-- Animated spinner + status -->
+        <div class="spinner-wrap" id="spinner-wrap">
+          <div class="spinner" aria-hidden="true"></div>
+        </div>
+
+        <p class="training-status-text" id="training-status-text">Initialising…</p>
+
+        <!-- Progress bar -->
+        <div class="progress-track wide" role="progressbar"
+             aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"
+             id="training-progress-track">
+          <div class="progress-fill animated" id="training-progress-fill" style="width:0%"></div>
+        </div>
+        <p class="progress-pct" id="training-progress-pct">0%</p>
+
+        <!-- Steps log -->
+        <div class="training-log" id="training-log" aria-live="polite"></div>
+      </div>
+
+      <div class="error-banner hidden" id="training-error"></div>
+    </section>
+
+    <!-- ──────────────────── STEP 4 · RESULTS ───────────── -->
+    <section class="step-panel" id="panel-step-4">
+      <div class="panel-header">
+        <h2>Results</h2>
+        <p class="panel-subtext">
+          Best model: <strong id="result-best-model">—</strong> ·
+          Task: <strong id="result-task">—</strong> ·
+          Training time: <strong id="result-training-time">—</strong>
+        </p>
+      </div>
+
+      <!-- Metric cards row -->
+      <div class="metrics-row" id="metrics-row"></div>
+
+      <!-- Dataset info strip -->
+      <div class="dataset-strip" id="dataset-strip"></div>
+
+      <!-- Charts grid -->
+      <div class="charts-grid" id="charts-grid">
+
+        <!-- Model comparison (always shown) -->
+        <div class="chart-card" id="card-model-comparison">
+          <h3>Model Comparison</h3>
+          <canvas id="chart-model-comparison"></canvas>
+        </div>
+
+        <!-- Feature importance (tree / linear models) -->
+        <div class="chart-card hidden" id="card-feature-importance">
+          <h3>Top Feature Importances</h3>
+          <canvas id="chart-feature-importance"></canvas>
+        </div>
+
+        <!-- CLASSIFICATION: confusion matrix -->
+        <div class="chart-card hidden" id="card-confusion-matrix">
+          <h3>Confusion Matrix</h3>
+          <div id="confusion-matrix-container"></div>
+        </div>
+
+        <!-- CLASSIFICATION: ROC curve (binary only) -->
+        <div class="chart-card hidden" id="card-roc-curve">
+          <h3>ROC Curve</h3>
+          <canvas id="chart-roc-curve"></canvas>
+        </div>
+
+        <!-- REGRESSION: predicted vs actual scatter -->
+        <div class="chart-card hidden" id="card-predictions">
+          <h3>Predicted vs Actual</h3>
+          <canvas id="chart-predictions"></canvas>
+        </div>
+      </div>
+
+      <!-- Best params accordion -->
+      <details class="params-details" id="best-params-details">
+        <summary>Best Hyperparameters</summary>
+        <pre id="best-params-pre" class="params-pre"></pre>
+      </details>
+
+      <!-- ── PREDICT ON TEST DATA ── -->
+      <div class="predict-section" id="predict-section">
+        <div class="predict-header">
+          <h3>Generate Predictions on New Data</h3>
+          <p class="panel-subtext">
+            Upload a <code>test.csv</code> (without the target column) to get a
+            <code>submission.csv</code> with predictions.
+          </p>
+        </div>
+
+        <!-- ID column selector (populated after upload meta is available) -->
+        <div class="predict-config">
+          <div class="form-group" id="id-col-group" style="max-width:360px">
+            <label for="id-col-select">
+              ID / carry-through column
+              <span class="hint-text" style="font-weight:400">(optional)</span>
+            </label>
+            <select id="id-col-select" class="form-control">
+              <option value="">— use row index —</option>
+            </select>
+            <p class="hint-text">This column is copied into the output as-is (e.g. PassengerId, Id).</p>
+          </div>
+        </div>
+
+        <!-- Drop zone for test CSV -->
+        <div class="predict-drop-zone" id="predict-drop-zone" role="button" tabindex="0"
+             aria-label="Upload test CSV">
+          <span class="upload-icon" aria-hidden="true">📄</span>
+          <p class="upload-primary">Drop <code>test.csv</code> here</p>
+          <p class="upload-secondary">or <button class="link-btn" id="predict-browse-btn">browse</button></p>
+          <input type="file" id="predict-file-input" accept=".csv" hidden aria-hidden="true" />
+        </div>
+
+        <!-- Progress -->
+        <div class="upload-progress-wrap hidden" id="predict-progress-wrap">
+          <div class="progress-track" style="flex:1">
+            <div class="progress-fill animated" id="predict-progress-bar" style="width:0%"></div>
+          </div>
+          <span id="predict-progress-label">Running predictions…</span>
+        </div>
+
+        <!-- Preview table after predictions -->
+        <div class="info-card hidden" id="predict-result-card">
+          <div class="info-card-header">
+            <span class="info-icon">✅</span>
+            <div>
+              <strong id="predict-result-title">Predictions ready</strong>
+              <span class="info-meta" id="predict-result-meta"></span>
+            </div>
+          </div>
+          <div class="table-scroll" id="predict-preview-wrap"></div>
+          <div class="action-row" style="margin-top:16px">
+            <button class="btn btn-primary" id="download-submission-btn">
+              ⬇ Download submission.csv
+            </button>
+            <button class="btn btn-outline" id="predict-reset-btn">Upload another test file</button>
+          </div>
+        </div>
+
+        <div class="error-banner hidden" id="predict-error"></div>
+      </div>
+
+      <!-- Download + actions -->
+      <div class="action-row results-actions">
+        <button class="btn btn-primary" id="download-model-btn">
+          ⬇ Download Model (.pkl)
+        </button>
+        <button class="btn btn-secondary" id="download-report-btn">
+          ⬇ Download Report (.json)
+        </button>
+        <button class="btn btn-outline" id="new-experiment-btn">
+          🔄 New Experiment
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ═══════════════════════════════════════════ FOOTER ══ -->
+  <footer class="app-footer">
+    <p>AutoML Studio · Built with FastAPI, scikit-learn, XGBoost &amp; LightGBM</p>
+  </footer>
+
+  <!-- Global toast notification -->
+  <div class="toast hidden" id="toast" role="alert" aria-live="assertive"></div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
